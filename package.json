@@ -1,0 +1,27 @@
+{
+  "name": "chess-puzzles",
+  "private": true,
+  "description": "Front-end build for the Chess Puzzles (mate in one) Sinatra app: TypeScript and vendored browser libraries.",
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json && node scripts/copy-vendor.ts",
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.test.json",
+    "test": "node --test \"test/**/*.test.ts\"",
+    "check-source": "node scripts/check-source.ts"
+  },
+  "dependencies": {
+    "bootstrap": "^5.3.9",
+    "jquery": "^4.1.0"
+  },
+  "devDependencies": {
+    "@types/jquery": "^4.0.1",
+    "@types/jsdom": "^30.0.0",
+    "@types/node": "^26.6.12",
+    "chess.js": "^1.4.0",
+    "jsdom": "^31.3.0",
+    "typescript": "^7.1.2"
+  }
+}

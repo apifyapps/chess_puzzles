@@ -1,12 +1,11 @@
-
 .app-content {
   font-family: Helvetica, sans-serif;
 }
-.title{
+.title {
   padding: 10px;
   font-size: 20px;
 }
-.caption{
+.caption {
   font-size: 10px;
   margin-left: 20px;
 }
@@ -16,7 +15,7 @@
 }
 #board {
   margin: 10px;
-  padding-left: 20px
+  padding-left: 20px;
 }
 .instructions {
   font-size: 16px;
@@ -25,10 +24,10 @@
   font-size: 20px;
   font-weight: bold;
 }
-.won{
+.won {
   color: #339966;
 }
-.lost{
+.lost {
   color: #CC3300;
 }
 .score {
@@ -38,16 +37,28 @@
   font-size: 20px;
   color: #0000FF;
 }
-#chessBoard { background:#EDC9A2 url('../img/45.gif') left top; border:1px solid #D3A36A; }
-.squareNotation { padding-left:1px; z-index:1; }
+#chessBoard { background: #EDC9A2 url('../img/45.gif') left top; border: 1px solid #D3A36A; }
+.squareNotation { padding-left: 1px; z-index: 1; }
 .square.oddX.evenY .squareNotation,
-.square.evenX.oddY .squareNotation { color:#D3A36A; }
+.square.evenX.oddY .squareNotation { color: #D3A36A; }
 .square.evenX.evenY .squareNotation,
-.square.oddX.oddY .squareNotation { color:#EDC9A2; } 
-.square.highlight { background-color:rgba(193,225,181, 0.3); }
+.square.oddX.oddY .squareNotation { color: #EDC9A2; }
+.square.highlight { background-color: rgba(193, 225, 181, 0.3); }
 
 /* pieces */
-.draggablePiece { z-index: 2; cursor:pointer; }
+.draggablePiece {
+  position: relative;
+  z-index: 2;
+  cursor: grab;
+  /* Lets touch screens drag pieces instead of scrolling the page. */
+  touch-action: none;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+.draggablePiece.dragging {
+  z-index: 10;
+  cursor: grabbing;
+}
 .wp { background: url('../img/wp.png') no-repeat; }
 .wr { background: url('../img/wr.png') no-repeat; }
 .wn { background: url('../img/wn.png') no-repeat; }

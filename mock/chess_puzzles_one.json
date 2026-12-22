@@ -1,0 +1,12 @@
+[
+  {"fen": "6k1/5ppp/8/8/8/8/5PPP/R5K1", "instructions": "White to move: back-rank mate", "solution": "Ra8"},
+  {"fen": "6k1/5ppp/8/8/8/8/5PPP/3Q2K1", "instructions": "White to move: queen on the back rank", "solution": "Qd8"},
+  {"fen": "rnbqkbnr/pppp1ppp/8/4p3/6P1/5P2/PPPPP2P/RNBQKBNR", "instructions": "Black to move: Fool's mate", "solution": "Qh4"},
+  {"fen": "6rk/6pp/7N/8/8/8/8/6K1", "instructions": "White to move: smothered mate", "solution": "Nf7"},
+  {"fen": "kr6/pp6/8/1N6/8/8/8/K7", "instructions": "White to move: knight in the corner", "solution": "Nc7"},
+  {"fen": "k7/8/1K6/8/8/8/8/7R", "instructions": "White to move: king and rook", "solution": "Rh8"},
+  {"fen": "6k1/5p1p/6pB/8/8/8/5PPP/3R2K1", "instructions": "White to move: rook and bishop", "solution": "Rd8"},
+  {"fen": "3k4/R7/3K4/8/8/8/8/8", "instructions": "White to move: opposition", "solution": "Ra8"},
+  {"fen": "k7/p1K5/8/8/8/8/8/1B6", "instructions": "White to move: bishop on the long diagonal", "solution": "Be4"},
+  {"fen": "1r4k1/5ppp/8/8/8/8/5PPP/6K1", "instructions": "Black to move: back-rank mate", "solution": "Rb1"}
+]
