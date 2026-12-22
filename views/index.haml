@@ -1,39 +1,37 @@
 .content
   .row
-    .span8.title
+    .col-12.title
       Chess Puzzles: Mate in One
       %span.caption
         (Built with
-        %a{href: "https://github.com/serbanghita/jQuery-Chess"}
+        %a{href: 'https://github.com/serbanghita/jQuery-Chess'}
           jQuery Chess
         and
-        %a{href: "http://apify.heroku.com/resources/4ff0b422d184620001000009", target: '_blank'}
+        %a{href: 'http://apify.heroku.com/resources/4ff0b422d184620001000009', target: '_blank', rel: 'noopener'}
           APIfy
         )
-  .row
-    .span1.number
+  .row.align-items-center
+    .col-auto.number
       \#
       %span.puzzlenum
         1
-    .span2.controls
-      %a.btn#prev
-        <
-      %a.btn#random
-        Random
-      %a.btn#next
-        >
-    .score.span2
+    .col-auto.controls
+      .btn-group
+        %button.btn.btn-outline-secondary#prev{type: 'button', 'aria-label': 'Previous puzzle'}
+          &lt;
+        %button.btn.btn-outline-secondary#random{type: 'button'}
+          Random
+        %button.btn.btn-outline-secondary#next{type: 'button', 'aria-label': 'Next puzzle'}
+          &gt;
+    .col-auto.score
       Score:
       %span.points
         0
       Points
-  .row
-    &nbsp;
-  .row
-    .instructions.span4
+  .row.my-3
+    .col-md-6.instructions
       &nbsp;
-    .result
+    .col-md-6.result{'aria-live': 'polite'}
       &nbsp;
   .row
     #board
-  .row

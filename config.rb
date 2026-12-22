@@ -6,17 +6,12 @@ class Chess < Sinatra::Base
   end
 
   set :root, File.dirname(__FILE__)
+  set :stylesheets, File.join(root, 'public', 'stylesheets', 'sass')
 
-  use Sass::Plugin::Rack
-
-  configure :production do
-    use Rack::Static,
-        urls: ['/stylesheets'],
-        root: File.expand_path('../tmp', __FILE__)
-
-    Sass::Plugin.options.merge!({
-      template_location: 'public/stylesheets/sass',
-      css_location: 'tmp/stylesheets'
-      })
-  end
+  # Where the browser loads the puzzles from. The default is the APIfy
+  # "Chess puzzles: mate in one" API, which went offline with Heroku's free
+  # dynos. Set PUZZLES_URL to another JSONP source, or to /mock/chess_puzzles_one.json
+  # to play with the bundled mock puzzles.
+  set :puzzles_url, ENV.fetch('PUZZLES_URL', 'https://apify.heroku.com/api/chess_puzzles_one.json')
+  set :mock_puzzles, File.join(root, 'mock', 'chess_puzzles_one.json')
 end
