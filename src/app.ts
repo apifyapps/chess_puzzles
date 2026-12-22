@@ -1,97 +1,81 @@
+// Ported from public/javascripts/app.js with the same behaviour.
 import { Board } from './board.ts';
-import {
-  DEFAULT_PUZZLES_URL,
-  isSolution,
-  jsonpUrl,
-  nextPuzzleNumber,
-  parsePuzzles,
-  previousPuzzleNumber,
-  randomPuzzleNumber,
-  type Puzzle,
-} from './puzzles.ts';
+import { DEFAULT_PUZZLES_URL, getRandomNumber, isSolution, jsonpUrl, parsePuzzles, type Puzzle } from './puzzles.ts';
 
-const puzzlesUrl = document.body.dataset.puzzlesUrl || DEFAULT_PUZZLES_URL;
-
-let puzzles: Puzzle[] = [];
+// PUZZLES_URL (set on the server) can point the page at another source, such
+// as the mock puzzles; without it the page uses the APIfy API as before.
+const puzzlesUrl = jsonpUrl(document.body.dataset.puzzlesUrl || DEFAULT_PUZZLES_URL);
 let puzzleNum = 1;
+let maxPuzzleNum = 0;
 let score = 0;
-let board: Board | null = null;
-
-function displayPuzzle(): void {
-  const puzzle = puzzles[puzzleNum - 1];
-  if (!puzzle) return;
-
-  $('.puzzlenum').text(String(puzzleNum));
-  $('.result').removeClass('won lost').text('');
-  $('.instructions').text(puzzle.instructions);
-
-  board?.remove();
-  board = new Board(document.getElementById('board')!, puzzle.fen, {
-    onMove: (move) => (isSolution(move, puzzle.solution) ? won() : lost()),
-  });
-}
-
-function won(): void {
-  score += 100;
-  $('.points').text(String(score));
-  $('.result').removeClass('lost').addClass('won').text('You won!!!');
-}
-
-function lost(): void {
-  $('.result')
-    .removeClass('won')
-    .addClass('lost')
-    .html('Try again! <a href="#" class="reset">Reset</a>');
-}
-
-function showLoadError(): void {
-  $('.instructions').text(`Couldn't load the puzzles from ${puzzlesUrl}.`);
-}
+let puzzles: Puzzle[] = [];
 
 $(() => {
   // jQuery 4 no longer turns a JSON request with "callback=?" into JSONP,
   // so JSONP is asked for explicitly.
-  $.ajax({ url: jsonpUrl(puzzlesUrl), dataType: 'jsonp', timeout: 10000 })
-    .done((payload: unknown) => {
-      try {
-        puzzles = parsePuzzles(payload);
-      } catch {
-        showLoadError();
-        return;
-      }
-      if (puzzles.length === 0) {
-        showLoadError();
-        return;
-      }
-      displayPuzzle();
-    })
-    .fail(showLoadError);
+  $.ajax({ url: puzzlesUrl, dataType: 'jsonp' }).done((data: string) => {
+    puzzles = parsePuzzles(data);
+    maxPuzzleNum = puzzles.length;
+    displayPuzzle();
+  });
+
+  function displayPuzzle(): void {
+    $('.puzzlenum').html(String(puzzleNum));
+    $('.result').html('');
+    const puzzle = puzzles[puzzleNum - 1]!;
+    $('#chessBoard').remove();
+    new Board(document, puzzle.fen, {
+      callback: (move) => {
+        if (isSolution(move, puzzle.solution)) {
+          won();
+        } else {
+          lost();
+        }
+      },
+    });
+    $('.instructions').html(puzzle.instructions);
+  }
+
+  function won(): void {
+    displayScore((score += 100));
+    $('.result').removeClass('won').removeClass('lost').addClass('won');
+    $('.result').html('You won!!!');
+  }
+
+  function lost(): void {
+    $('.result').removeClass('won').removeClass('lost').addClass('lost');
+    $('.result').html('Try again! <a href="#" class="reset">Reset</a>');
+  }
+
+  function displayScore(_score: number): void {
+    $('.points').html(String(score));
+  }
 
   $('#prev').on('click', () => {
-    const previous = previousPuzzleNumber(puzzleNum);
-    if (previous !== null) {
-      puzzleNum = previous;
+    if (puzzleNum > 1) {
+      puzzleNum -= 1;
       displayPuzzle();
     }
   });
 
   $('#next').on('click', () => {
-    const next = nextPuzzleNumber(puzzleNum, puzzles.length);
-    if (next !== null) {
-      puzzleNum = next;
+    if (puzzleNum < maxPuzzleNum) {
+      puzzleNum += 1;
       displayPuzzle();
     }
   });
 
   $('#random').on('click', () => {
-    if (puzzles.length === 0) return;
-    puzzleNum = randomPuzzleNumber(puzzles.length);
+    puzzleNum = getRandomNumber(maxPuzzleNum);
     displayPuzzle();
   });
 
-  // The Reset link is added after a wrong move, so the click is delegated.
-  $(document).on('click', '.reset', (event) => {
-    event.preventDefault();
+  // .live() was removed from jQuery; a delegated .on() does the same.
+  $(document).on('click', '.reset', () => {
     displayPuzzle();
+  });
+
+  $('#reset').on('click', () => {
+    $('.result').html('');
   });
 });

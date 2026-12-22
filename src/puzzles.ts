@@ -1,26 +1,15 @@
-// Puzzle data and the rules for checking an answer. No DOM here, so it is
-// tested directly with node:test.
+// Puzzle data and answer checking, ported from public/javascripts/app.js
+// with the same behaviour. No DOM here, so it is tested directly with node:test.
 
-/** The APIfy "Chess puzzles: mate in one" API, offline since Heroku shut down. */
-export const DEFAULT_PUZZLES_URL = 'https://apify.heroku.com/api/chess_puzzles_one.json';
+/** The APIfy "Chess puzzles: mate in one" API the app has always used. */
+export const DEFAULT_PUZZLES_URL = 'http://apify.heroku.com/api/chess_puzzles_one.json';
 
 export interface Puzzle {
   /** Piece placement part of a FEN, e.g. "6k1/5ppp/8/8/8/8/5PPP/R5K1". */
   fen: string;
   instructions: string;
-  /** The mating move in algebraic notation, e.g. "Qxf7", "e8=Q", "O-O". */
+  /** The mating move, e.g. "Ra8". */
   solution: string;
-}
-
-export type Colour = 'w' | 'b';
-export type PieceLetter = 'K' | 'Q' | 'R' | 'B' | 'N' | 'P';
-
-/** A move made on the board: which piece went to which square. */
-export interface BoardMove {
-  colour: Colour;
-  piece: PieceLetter;
-  /** Destination square, e.g. "f7". */
-  to: string;
 }
 
 /** The URL with "callback=?" appended, which jQuery fills in for JSONP. */
@@ -30,69 +19,28 @@ export function jsonpUrl(url: string): string {
 }
 
 /**
- * Reads the API's payload. APIfy sent the list as a JSON-encoded string, so
- * both a string and an already-parsed list are accepted. Entries without a
- * FEN or a solution are skipped.
+ * Reads the API's payload: APIfy sends the list of puzzles as a JSON-encoded
+ * string. As before, the first "x" (capture mark) is taken out of each
+ * solution ("tempfix" in the old app.js).
  */
-export function parsePuzzles(payload: unknown): Puzzle[] {
-  const data: unknown = typeof payload === 'string' ? JSON.parse(payload) : payload;
-  if (!Array.isArray(data)) {
-    throw new TypeError('Expected a list of puzzles');
-  }
-  const puzzles: Puzzle[] = [];
-  for (const entry of data) {
-    if (typeof entry !== 'object' || entry === null) continue;
-    const { fen, instructions, solution } = entry as Record<string, unknown>;
-    if (typeof fen !== 'string' || typeof solution !== 'string') continue;
-    puzzles.push({
-      fen: fen.trim().split(/\s+/)[0] ?? '',
-      instructions: typeof instructions === 'string' ? instructions.trim() : '',
-      solution: solution.trim(),
-    });
+export function parsePuzzles(payload: string): Puzzle[] {
+  const puzzles = JSON.parse(payload) as Puzzle[];
+  for (const puzzle of puzzles) {
+    puzzle.solution = puzzle.solution.replace('x', '');
   }
   return puzzles;
 }
 
-export function previousPuzzleNumber(current: number): number | null {
-  return current > 1 ? current - 1 : null;
-}
-
-export function nextPuzzleNumber(current: number, count: number): number | null {
-  return current < count ? current + 1 : null;
-}
-
-export function randomPuzzleNumber(count: number, random: () => number = Math.random): number {
-  return Math.floor(random() * count) + 1;
-}
-
-interface Target {
-  piece: PieceLetter;
-  /** Destination square; for castling only the file is known up front. */
-  to: string;
+/** A number from 1 to maxValue, as getRandomNumber did. */
+export function getRandomNumber(maxValue: number, random: () => number = Math.random): number {
+  return Math.floor(random() * maxValue) + 1;
 }
 
 /**
- * Reads the destination and piece out of a move in algebraic notation,
- * ignoring captures, check and mate marks, disambiguation and promotion.
- * Returns null when it isn't a move it can read.
+ * Whether the move reported by the board (piece letter, uppercase for white
+ * and lowercase for black, then the square, e.g. "Qf7" or "qh4") is the
+ * solution. Compared without case, as before.
  */
-export function parseSolution(solution: string, colour: Colour): Target | null {
-  const san = solution.replace(/[+#!?]/g, '').trim();
-  const backRank = colour === 'w' ? '1' : '8';
-  if (/^(O-O-O|0-0-0)$/i.test(san)) return { piece: 'K', to: `c${backRank}` };
-  if (/^(O-O|0-0)$/i.test(san)) return { piece: 'K', to: `g${backRank}` };
-
-  const match = /^([KQRBN])?[a-h]?[1-8]?x?([a-h][1-8])(?:=?[QRBN])?$/.exec(san);
-  if (!match) return null;
-  const [, piece, to] = match;
-  return { piece: (piece ?? 'P') as PieceLetter, to: to! };
-}
-
-/**
- * Whether the move made on the board is the puzzle's solution. Pawn moves
- * ("g7", "exd5") and promotions ("e8=Q") match the pawn reaching that square.
- */
-export function isSolution(move: BoardMove, solution: string): boolean {
-  const target = parseSolution(solution, move.colour);
-  return target !== null && target.piece === move.piece && target.to === move.to;
+export function isSolution(move: string, solution: string): boolean {
+  return move.toLowerCase() === solution.toLowerCase();
 }

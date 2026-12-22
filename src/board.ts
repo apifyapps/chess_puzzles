@@ -1,80 +1,67 @@
-// The chess board: draws a FEN position and lets the player drag a piece to
-// another square. A TypeScript port of the jQuery Chess plugin the app used
-// (github.com/serbanghita/jQuery-Chess), with jQuery UI draggable/droppable
-// and jQuery UI Touch Punch replaced by Pointer Events, which work for mouse,
-// pen and touch.
-import type { BoardMove, Colour, PieceLetter } from './puzzles.ts';
+// The chess board: a TypeScript port of the jQuery Chess plugin the app used
+// (public/javascripts/jquery.chess.js, from github.com/serbanghita/jQuery-Chess),
+// with the same behaviour. jQuery UI draggable/droppable and jQuery UI Touch
+// Punch are replaced by Pointer Events, which work for mouse, pen and touch.
 
-/** A piece's CSS class: colour then piece, e.g. "wq" or "bp". */
-export type PieceCode = `${Colour}${Lowercase<PieceLetter>}`;
+export type PieceCode =
+  | 'wp' | 'wr' | 'wn' | 'wb' | 'wk' | 'wq'
+  | 'bp' | 'br' | 'bn' | 'bb' | 'bk' | 'bq';
 
-/** Rows of the board from rank 8 down to rank 1, each from file a to h. */
-export type Position = Array<Array<PieceCode | null>>;
+/** Rows of the board from rank 8 down to rank 1; 0 is an empty square. */
+export type Position = Array<Array<string | 0>>;
 
-export const FILES = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'] as const;
+const PIECE_CODES: readonly string[] = ['wp', 'wr', 'wn', 'wb', 'wk', 'wq', 'bp', 'br', 'bn', 'bb', 'bk', 'bq'];
+const X_LITERAL = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
 
-const PIECE_CODE = /^[wb][kqrbnp]$/;
-
-/** Turns the piece placement part of a FEN into rows of piece codes. */
+/** Turns the piece placement part of a FEN into rows, as _fenToPosition did. */
 export function fenToPosition(fen: string): Position {
-  const placement = fen.trim().split(/\s+/)[0] ?? '';
-  const rows = placement.split('/');
-  if (rows.length !== 8) {
-    throw new RangeError(`A FEN position has 8 ranks, got ${rows.length}: "${fen}"`);
-  }
-  return rows.map((row) => {
-    const squares: Array<PieceCode | null> = [];
-    for (const cell of row) {
-      if (/[1-8]/.test(cell)) {
-        for (let i = 0; i < Number(cell); i += 1) squares.push(null);
-      } else if (/[kqrbnp]/i.test(cell)) {
-        const colour: Colour = cell === cell.toUpperCase() ? 'w' : 'b';
-        squares.push(`${colour}${cell.toLowerCase()}` as PieceCode);
-      } else {
-        throw new RangeError(`Unexpected "${cell}" in FEN "${fen}"`);
+  const position: Position = [];
+  for (const row of fen.split('/')) {
+    const positionRow: Array<string | 0> = [];
+    for (const cell of row.split('')) {
+      if (Number(cell)) {
+        for (let k = 0; k < Number(cell); k += 1) positionRow.push(0);
+      } else if (cell === cell.toUpperCase()) {
+        positionRow.push(`w${cell.toLowerCase()}`);
+      } else if (cell === cell.toLowerCase()) {
+        positionRow.push(`b${cell.toLowerCase()}`);
       }
     }
-    if (squares.length !== 8) {
-      throw new RangeError(`A FEN rank has 8 squares, got ${squares.length}: "${row}"`);
-    }
-    return squares;
-  });
+    position.push(positionRow);
+  }
+  return position;
 }
 
-/** Square name for 1-based file and rank, e.g. (6, 7) is "f7". */
-export function squareName(file: number, rank: number): string {
-  return `${FILES[file - 1]}${rank}`;
-}
-
-/** The move made by putting a piece of this code on this square. */
-export function moveFor(code: PieceCode, square: string): BoardMove {
-  return {
-    colour: code[0] as Colour,
-    piece: code[1]!.toUpperCase() as PieceLetter,
-    to: square,
-  };
+/**
+ * The move reported when a piece is dropped on a square, as _findMove did:
+ * the piece letter (uppercase for white) and the square, e.g. "Qf7", "qh4" or
+ * "Pg7". The piece is read from the first piece in the square.
+ */
+export function moveName(pieceClass: string, file: number, rank: number): string {
+  const moved = /\s(w|b)(.)\s/.exec(pieceClass);
+  if (!moved) throw new Error(`No piece in class "${pieceClass}"`);
+  const [, colour, letter] = moved;
+  const piece = colour === 'w' ? letter!.toUpperCase() : letter!;
+  return `${piece}${X_LITERAL[file - 1]}${rank}`;
 }
 
 export interface BoardOptions {
   squareSize?: number;
-  /** Image drawn under each piece's CSS background. */
-  pieceImage?: string;
-  /** Called after the player drops a piece on another square. */
-  onMove?: (move: BoardMove) => void;
+  /** Where the board is added; the plugin added it to the end of <body>. */
+  appendTo?: HTMLElement;
+  /** Called with the move after a piece is dropped on a square. */
+  callback?: (move: string) => void;
 }
 
 export class Board {
   readonly element: HTMLElement;
   private readonly inner: HTMLElement;
   private readonly squareSize: number;
-  private readonly pieceImage: string;
-  private readonly onMove: (move: BoardMove) => void;
+  private readonly callback: (move: string) => void;
 
-  constructor(container: HTMLElement, fen: string, options: BoardOptions = {}) {
-    const doc = container.ownerDocument;
+  constructor(doc: Document, fen: string, options: BoardOptions = {}) {
     this.squareSize = options.squareSize ?? 45;
-    this.pieceImage = options.pieceImage ?? '/img/1x1.png';
-    this.onMove = options.onMove ?? (() => {});
+    this.callback = options.callback ?? ((move) => console.log(move));
 
     this.element = doc.createElement('div');
     this.element.id = 'chessBoard';
@@ -89,64 +76,61 @@ export class Board {
     this.inner.id = 'chessBoardInner';
     this.inner.className = 'chessBoardInner';
 
-    this.buildSquares();
-    this.placePieces(fenToPosition(fen));
+    this.buildBoard();
+    this.arrangePosition(fenToPosition(fen));
 
     this.element.append(this.inner);
-    container.append(this.element);
+    (options.appendTo ?? doc.body).append(this.element);
   }
 
-  /** The square element for a name like "e4". */
-  square(name: string): HTMLElement | null {
-    return this.inner.querySelector<HTMLElement>(`.square[data-square="${name}"]`);
-  }
-
-  /** The piece code on a square, or null when it is empty. */
-  pieceAt(name: string): PieceCode | null {
-    const piece = this.square(name)?.querySelector<HTMLElement>('.draggablePiece');
-    return (piece?.dataset.piece as PieceCode | undefined) ?? null;
+  /** The square element for 1-based file and rank (id "pos<file><rank>"). */
+  square(file: number, rank: number): HTMLElement | null {
+    return this.inner.querySelector<HTMLElement>(`#pos${file}${rank}`);
   }
 
   /**
-   * Puts a piece on a square, capturing whatever stood there, and reports the
-   * move. Dragging ends here; tests call it directly.
+   * Puts a piece on a square and reports the move, as the plugin's droppable
+   * "drop" handler did: pieces already in the square are hidden, the piece is
+   * added after them, and the move is read from the first piece there.
+   * Dragging ends here; tests call it directly.
    */
   dropPiece(piece: HTMLElement, square: HTMLElement): void {
-    const from = piece.closest<HTMLElement>('.square');
-    resetDrag(piece);
-    if (from === square) return;
-
-    for (const captured of square.querySelectorAll('.draggablePiece')) captured.remove();
+    endDrag(piece);
+    for (const existing of square.querySelectorAll<HTMLElement>('.draggablePiece')) {
+      existing.style.display = 'none';
+    }
     square.append(piece);
-    this.onMove(moveFor(piece.dataset.piece as PieceCode, square.dataset.square!));
+
+    const location = square.id.replace('pos', '');
+    const first = square.querySelector('img')!;
+    this.callback(moveName(first.getAttribute('class') ?? '', Number(location[0]), Number(location[1])));
   }
 
   remove(): void {
     this.element.remove();
   }
 
-  private buildSquares(): void {
+  private buildBoard(): void {
     const doc = this.inner.ownerDocument;
-    for (let file = 1; file <= 8; file += 1) {
-      for (let rank = 1; rank <= 8; rank += 1) {
-        const name = squareName(file, rank);
+    for (let x = 0; x < 8; x += 1) {
+      for (let y = 0; y < 8; y += 1) {
+        const file = x + 1;
+        const rank = y + 1;
         const square = doc.createElement('div');
-        // Same ids and classes as the jQuery plugin, which styles.scss uses.
         square.id = `pos${file}${rank}`;
-        square.dataset.square = name;
-        square.className = `square ${(file - 1) % 2 ? 'evenX' : 'oddX'} ${(rank - 1) % 2 ? 'evenY' : 'oddY'}`;
+        square.className = `square ${x % 2 ? 'evenX' : 'oddX'} ${y % 2 ? 'evenY' : 'oddY'}`;
         Object.assign(square.style, {
-          position: 'absolute',
           left: `${(file - 1) * this.squareSize}px`,
           top: `${(8 - rank) * this.squareSize}px`,
+          position: 'absolute',
           width: `${this.squareSize}px`,
           height: `${this.squareSize}px`,
         });
 
         const notation = doc.createElement('div');
-        notation.className = 'squareNotation';
         Object.assign(notation.style, { position: 'absolute', bottom: '0', left: '0', fontSize: '56%' });
-        notation.textContent = name;
+        notation.className = 'squareNotation';
+        notation.textContent = `${X_LITERAL[file - 1]}${rank}`;
 
         square.append(notation);
         this.inner.append(square);
@@ -154,28 +138,42 @@ export class Board {
     }
   }
 
-  private placePieces(position: Position): void {
-    position.forEach((row, rowIndex) => {
-      const rank = 8 - rowIndex;
-      row.forEach((code, fileIndex) => {
-        if (code && PIECE_CODE.test(code)) {
-          this.square(squareName(fileIndex + 1, rank))!.append(this.createPiece(code));
+  private arrangePosition(position: Position): void {
+    position.reverse();
+    position.forEach((row, y) => {
+      row.forEach((code, x) => {
+        if (code === 0) return;
+        if (!PIECE_CODES.includes(code)) {
+          // The plugin failed here too: it had no piece for the code.
+          throw new TypeError(`Unknown piece "${code}"`);
         }
+        this.square(x + 1, y + 1)?.append(this.createPiece(code as PieceCode));
       });
     });
   }
 
   private createPiece(code: PieceCode): HTMLImageElement {
     const piece = this.inner.ownerDocument.createElement('img');
-    piece.src = this.pieceImage;
+    piece.src = 'img/1x1.png';
     piece.width = this.squareSize;
     piece.height = this.squareSize;
-    piece.alt = code;
     piece.draggable = false;
-    piece.dataset.piece = code;
-    piece.className = `draggablePiece ${code}`;
+    // A class after the piece code keeps the class string in the shape
+    // moveName reads ("draggablePiece wq ui-draggable" with jQuery UI).
+    piece.className = `draggablePiece ${code} piece`;
     piece.addEventListener('pointerdown', (event) => this.startDrag(piece, event));
     return piece;
+  }
+
+  /** Marks the squares ahead of a white pawn, as the plugin's rules() did. */
+  private rules(piece: HTMLElement): void {
+    if (!piece.classList.contains('wp')) return;
+    const currentPos = piece.closest('.square')!.id.split('pos')[1]!;
+    const currentX = parseInt(currentPos.substring(0, 1), 10);
+    const currentY = parseInt(currentPos.substring(1, 2), 10);
+    for (let i = currentY; i <= currentY + 2; i += 1) {
+      this.inner.ownerDocument.getElementById(`pos${currentX}${i}`)?.classList.add('highlight');
+    }
   }
 
   private startDrag(piece: HTMLElement, down: PointerEvent): void {
@@ -183,6 +181,7 @@ export class Board {
     down.preventDefault();
     piece.setPointerCapture(down.pointerId);
     piece.classList.add('dragging');
+    this.rules(piece);
 
     const move = (event: PointerEvent): void => {
       piece.style.transform = `translate(${event.clientX - down.clientX}px, ${event.clientY - down.clientY}px)`;
@@ -195,7 +194,7 @@ export class Board {
       if (target) {
         this.dropPiece(piece, target);
       } else {
-        resetDrag(piece); // dropped off the board: the piece goes back
+        endDrag(piece); // dropped off the board: the piece goes back ("revert: 'invalid'")
       }
     };
 
@@ -206,8 +205,7 @@ export class Board {
 
   /** The square under a point, looking past the piece being dragged. */
   private squareAt(x: number, y: number, dragged: HTMLElement): HTMLElement | null {
-    const hits = this.inner.ownerDocument.elementsFromPoint(x, y);
-    for (const hit of hits) {
+    for (const hit of this.inner.ownerDocument.elementsFromPoint(x, y)) {
       if (hit === dragged) continue;
       const square = hit.closest<HTMLElement>('.square');
       if (square && this.inner.contains(square)) return square;
@@ -216,7 +214,7 @@ export class Board {
   }
 }
 
-function resetDrag(piece: HTMLElement): void {
+function endDrag(piece: HTMLElement): void {
   piece.classList.remove('dragging');
   piece.style.transform = '';
 }

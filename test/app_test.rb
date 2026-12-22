@@ -27,10 +27,15 @@ class ChessTest < Minitest::Test
     assert_includes body, 'href="/vendor/bootstrap/bootstrap.min.css"'
   end
 
-  def test_home_page_points_the_browser_at_the_puzzle_source
+  def test_home_page_uses_the_default_source_unless_puzzles_url_is_set
     get '/'
+    refute_includes last_response.body, 'data-puzzles-url'
 
-    assert_includes last_response.body, "data-puzzles-url=\"#{Chess.settings.puzzles_url}\""
+    Chess.set :puzzles_url, '/mock/chess_puzzles_one.json'
+    get '/'
+    assert_includes last_response.body, 'data-puzzles-url="/mock/chess_puzzles_one.json"'
+  ensure
+    Chess.set :puzzles_url, nil
   end
 
   def test_styles_are_compiled_from_scss

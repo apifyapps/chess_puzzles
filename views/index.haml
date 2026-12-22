@@ -7,7 +7,7 @@
         %a{href: 'https://github.com/serbanghita/jQuery-Chess'}
           jQuery Chess
         and
-        %a{href: 'http://apify.heroku.com/resources/4ff0b422d184620001000009', target: '_blank', rel: 'noopener'}
+        %a{href: 'http://apify.heroku.com/resources/4ff0b422d184620001000009', target: '_blank'}
           APIfy
         )
   .row.align-items-center
@@ -17,11 +17,11 @@
         1
     .col-auto.controls
       .btn-group
-        %button.btn.btn-outline-secondary#prev{type: 'button', 'aria-label': 'Previous puzzle'}
+        %a.btn.btn-outline-secondary#prev
           &lt;
-        %button.btn.btn-outline-secondary#random{type: 'button'}
+        %a.btn.btn-outline-secondary#random
           Random
-        %button.btn.btn-outline-secondary#next{type: 'button', 'aria-label': 'Next puzzle'}
+        %a.btn.btn-outline-secondary#next
           &gt;
     .col-auto.score
       Score:
@@ -31,7 +31,7 @@
   .row.my-3
     .col-md-6.instructions
       &nbsp;
-    .col-md-6.result{'aria-live': 'polite'}
+    .col-md-6.result
       &nbsp;
   .row
     #board

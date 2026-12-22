@@ -13,8 +13,10 @@ try {
   const body = (await response.text()).trim();
   // Unwrap "check(...)" or "check(...);" when the source speaks JSONP.
   const jsonp = /^check\(([\s\S]*)\);?$/.exec(body);
-  const puzzles = parsePuzzles(JSON.parse(jsonp ? jsonp[1]! : body));
-  if (puzzles.length === 0) throw new Error('no puzzles in the response');
+  // APIfy sends the list as a JSON-encoded string; other sources may send the list itself.
+  const data: unknown = JSON.parse(jsonp ? jsonp[1]! : body);
+  const puzzles: unknown = typeof data === 'string' ? parsePuzzles(data) : data;
+  if (!Array.isArray(puzzles) || puzzles.length === 0) throw new Error('no puzzles in the response');
   console.log(`OK: ${url} returned ${puzzles.length} puzzles`);
 } catch (error) {
   const reason = error instanceof Error ? (error.cause instanceof Error ? `${error.message}: ${error.cause.message}` : error.message) : String(error);
